@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launchpad Survival — which Solana launches keep real liquidity?</title>
+<meta name="description" content="A live dashboard tracking every new Solana token launch and showing how many still have real liquidity after 1, 7 and 30 days, by launchpad. Built for the CoinGecko API x Superteam Long Tail hackathon (Analytics, Data & Media).">
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/chart.umd.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◉</span>
+      <div>
+        <h1>Launchpad Survival</h1>
+        <p class="tagline">How many Solana launches keep <strong>real liquidity</strong>? Measured live, by launchpad.</p>
+      </div>
+    </div>
+    <div class="livebox">
+      <div class="solprice"><span class="label">SOL</span> <strong id="solPrice">—</strong> <span id="solChange" class="muted">—</span></div>
+      <div class="updated muted">Data by CoinGecko API · <span id="lastUpdated">loading…</span></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <p>Solana launches a new token pool <strong>every few seconds</strong>. Almost all of them fade within hours.
+    This dashboard follows every new pool from launch and scores whether it is still alive — real liquidity
+    and real trades — after 1 day, 7 days and 30 days, broken down by launchpad. Every number below comes
+    from a live CoinGecko / GeckoTerminal API response or a timestamped snapshot of one. No mock data, ever.</p>
+    <p class="muted small">Built for the CoinGecko API × Superteam <strong>Long Tail</strong> hackathon — Analytics, Data &amp; Media track.
+    Tracking since <span id="trackingSince">—</span> · <span id="snapshotCount">—</span> snapshots.</p>
+    <div id="liveNotice" class="notice hidden"></div>
+  </section>
+
+  <section class="kpis" id="kpis">
+    <div class="kpi"><div class="kpi-num" id="kpiTracked">—</div><div class="kpi-label">pools tracked</div></div>
+    <div class="kpi"><div class="kpi-num" id="kpiAlive">—</div><div class="kpi-label">alive right now</div></div>
+    <div class="kpi"><div class="kpi-num" id="kpiAlivePct">—</div><div class="kpi-label">alive rate</div></div>
+    <div class="kpi"><div class="kpi-num" id="kpiMedianLiq">—</div><div class="kpi-label">median liquidity (alive)</div></div>
+    <div class="kpi"><div class="kpi-num" id="kpiLaunchpads">—</div><div class="kpi-label">launchpads seen</div></div>
+  </section>
+
+  <section>
+    <h2>Alive rate by launchpad</h2>
+    <p class="muted">Share of tracked pools per launchpad that are still alive (liquidity ≥ $1,000 and at least one trade in the last 24h). Pump.fun dominates launch volume — the question is whether it also dominates survival.</p>
+    <div class="grid2">
+      <div class="card"><canvas id="chartLaunchpad" height="220"></canvas></div>
+      <div class="card">
+        <table id="launchpadTable">
+          <thead><tr><th>Launchpad</th><th>Launches</th><th>Alive</th><th>Alive %</th><th>Median liq.</th><th>Median 24h vol</th></tr></thead>
+          <tbody><tr><td colspan="6" class="muted">loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Survival by age</h2>
+    <p class="muted">Pools grouped by how long ago they launched, and the share still alive in each bucket.
+    The 7-day and 30-day columns fill in as daily snapshots accumulate — the dashboard is honest about what it has measured so far.</p>
+    <div class="grid2">
+      <div class="card"><canvas id="chartSurvival" height="220"></canvas></div>
+      <div class="card">
+        <table id="ageTable">
+          <thead><tr><th>Age bucket</th><th>Pools</th><th>Alive</th><th>Alive %</th></tr></thead>
+          <tbody><tr><td colspan="4" class="muted">loading…</td></tr></tbody>
+        </table>
+        <p class="muted small" id="ageNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Live launches <span class="pill" id="livePill">live feed</span></h2>
+    <p class="muted">Newest Solana pools first — merged from the live GeckoTerminal (CoinGecko onchain) feed and the latest snapshot.
+    <strong>ALIVE</strong> = liquidity ≥ $1,000 and trades in the last 24h. <strong>DRAINED</strong> = liquidity fell ≥ 90% from first sighting.
+    <strong>DEAD</strong> = below the bar. <strong>GONE</strong> = the pool no longer exists on the API.</p>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search token name or symbol…" aria-label="Search tokens">
+      <select id="filterLaunchpad" aria-label="Filter by launchpad"><option value="">All launchpads</option></select>
+      <select id="filterStatus" aria-label="Filter by status">
+        <option value="">All statuses</option><option>ALIVE</option><option>DEAD</option><option>DRAINED</option><option>GONE</option>
+      </select>
+      <button id="refreshBtn" type="button">↻ Refresh live</button>
+    </div>
+    <div class="card tablewrap">
+      <table id="poolsTable">
+        <thead><tr><th>Token</th><th>Launchpad</th><th>Age</th><th>Price</th><th>Liquidity</th><th>24h vol</th><th>24h txns</th><th>24h chg</th><th>Status</th></tr></thead>
+        <tbody><tr><td colspan="9" class="muted">loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="muted small"><span id="poolCount"></span> <button id="moreBtn" type="button" class="linklike hidden">Show more</button></p>
+  </section>
+
+  <section>
+    <h2>Snapshot history</h2>
+    <p class="muted">One snapshot per run of <code>scripts/snapshot.mjs</code> (daily during the hackathon). Each snapshot re-checks every pool seen before, so survival is measured over time — not assumed from a single fetch.</p>
+    <div class="card tablewrap">
+      <table id="snapTable">
+        <thead><tr><th>Taken (UTC)</th><th>Pools observed</th><th>Alive</th><th>Gone</th><th>SOL price</th></tr></thead>
+        <tbody><tr><td colspan="5" class="muted">loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Methodology — read this before quoting a number</h2>
+    <div class="card method">
+      <ul>
+        <li><strong>Alive</strong> = pool reserve (liquidity) ≥ $1,000 <em>and</em> at least 1 transaction in the last 24h. Both halves must hold: a pool can have liquidity and no traders, or trades and no liquidity.</li>
+        <li><strong>Drained</strong> = liquidity fell ≥ 90% from the first snapshot that saw the pool. <strong>Dead</strong> = below the alive bar for any other reason. <strong>Gone</strong> = the pool address no longer returns data from the API.</li>
+        <li><strong>Launchpad is inferred from the DEX.</strong> The API reports the DEX a pool lives on (e.g. <code>pump-fun</code>, <code>raydium-launchlab</code>, <code>meteora-dbc</code>). We map DEX → launchpad with the table below; it is a proxy, not a verified issuer registry, and the raw DEX id is shown next to every token.</li>
+        <li><strong>New-pool feed moves fast.</strong> Solana creates a new pool every few seconds; three pages of the “new pools” feed cover roughly one minute of launches. Each snapshot therefore captures a time-slice cohort, and the survival curves are built by re-checking those cohorts daily.</li>
+        <li><strong>7-day and 30-day survival need 7 and 30 days of snapshots.</strong> Tracking started 11 Dec 2026; those columns show “—” until the data exists. We would rather show a dash than invent a curve.</li>
+        <li><strong>Sources.</strong> Pool data: GeckoTerminal onchain API (<code>api.geckoterminal.com/api/v2/networks/solana/…</code>). Market context: CoinGecko API (<code>api.coingecko.com/api/v3/simple/price</code>). All free tier, no API key. Data by CoinGecko API.</li>
+        <li><strong>Limits.</strong> Free-tier rate limits apply; the page caches live calls for 5 minutes and falls back to the latest committed snapshot if the live feed fails. A pool that migrates DEXes or changes address appears as a new pool. Wash trading is not detected — “alive” measures onchain activity, not intent.</li>
+      </ul>
+      <h3>DEX → launchpad mapping</h3>
+      <table id="mapTable">
+        <thead><tr><th>DEX id (from API)</th><th>Shown as</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Data by CoinGecko API · Onchain data: GeckoTerminal (CoinGecko) · Solana mainnet pools, read-only — no wallet, no transactions, no funds.</p>
+    <p>Built 11–15 Dec 2026 for the CoinGecko API × Superteam Long Tail hackathon (Analytics, Data &amp; Media).
+    <a href="https://github.com/Arionn575/launchpad-survival">GitHub repo</a> ·
+    <a href="https://superteam.fun/earn/hackathon/long-tail">Long Tail hackathon</a></p>
+  </div>
+</footer>
+</body>
+</html>

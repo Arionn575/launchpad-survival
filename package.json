@@ -1,0 +1,1 @@
+{"description":"Which Solana launches keep real liquidity? A live dashboard by launchpad, built for the CoinGecko API x Superteam Long Tail hackathon (Analytics, Data & Media).","license":"MIT","name":"launchpad-survival","scripts":{"snapshot":"node scripts/snapshot.mjs"},"type":"module","version":"1.0.0"}
